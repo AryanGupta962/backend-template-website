@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NestJS Backend Template Interactive Course</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="kicker">Actual Repo Course</span>
+        <h1>NestJS Backend Template</h1>
+        <p>Deep Hinglish guide with real files, real routes, real flow.</p>
+      </div>
+      <nav aria-label="Course chapters">
+        <a href="#map">Full Map</a>
+        <a href="#structure">Folder Structure</a>
+        <a href="#startup">main.ts Deep Dive</a>
+        <a href="#appmodule">AppModule Deep Dive</a>
+        <a href="#common">Common + Config</a>
+        <a href="#layers">Request Layers</a>
+        <a href="#auth">Auth Flow</a>
+        <a href="#database">Database Flow</a>
+        <a href="#files">File Atlas</a>
+        <a href="#quiz-zone">MCQ Arena</a>
+      </nav>
+      <div class="progress-box">
+        <div class="progress-label"><span>Progress</span><span id="progressText">0%</span></div>
+        <div class="progress-track"><div id="progressBar"></div></div>
+      </div>
+    </aside>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <span class="kicker">NestJS + Prisma + Redis + BullMQ</span>
+          <h2>Template ko source-code level par samjho, sirf overview nahi.</h2>
+          <p>
+            Ye learning website backend template ko touch kiye bina banayi gayi hai. Isme actual
+            <code>src/main.ts</code>, <code>src/app.module.ts</code>, <code>src/common</code>,
+            <code>src/configs</code>, auth guards, DTOs, services, Prisma models aur queue flow ko visual
+            diagrams ke through explain kiya gaya hai.
+          </p>
+          <div class="hero-actions">
+            <a class="button-link" href="#map">Start visual map</a>
+            <a class="button-link secondary" href="#quiz-zone">Try MCQs</a>
+            <a class="button-link secondary" href="./auth.html">Auth deep page</a>
+            <a class="button-link secondary" href="./common.html">Common deep page</a>
+            <a class="button-link secondary" href="./config.html">Config deep page</a>
+            <a class="button-link secondary" href="./appmodule-main.html">main.ts + AppModule</a>
+            <a class="button-link secondary" href="./express-to-nest.html">Express to NestJS bridge</a>
+          </div>
+        </div>
+        <div class="live-card">
+          <div class="pulse-dot"></div>
+          <h3>Important truth from scan</h3>
+          <ul>
+            <li><code>SystemModule</code> file present hai, but <code>AppModule</code> mein import nahi hai.</li>
+            <li><code>SmsService.send()</code> present hai, but vendor implementation empty hai.</li>
+            <li><code>MONGO_URI</code> env present hai, but app business DB flow PostgreSQL/Prisma par hai.</li>
+            <li>Non-production OTP default code <code>000000</code> hai.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="chapter" id="map">
+        <div class="chapter-title">
+          <span class="chapter-number">01</span>
+          <div>
+            <h2>Full Structural Graph: Kaun Kis Se Connected Hai</h2>
+            <p>
+              Pehle big picture pakdo. NestJS mein module ek container hota hai. Controller request leta
+              hai, service business logic chalata hai, provider helper kaam karta hai, Prisma DB se baat
+              karta hai.
+            </p>
+          </div>
+        </div>
+
+        <div class="graph-scene" aria-label="Connected architecture graph">
+          <div class="graph-node root">main.ts<br /><span>bootstrap</span></div>
+          <div class="graph-line l1"></div>
+          <div class="graph-node app">AppModule<br /><span>root module</span></div>
+          <div class="graph-line l2"></div>
+          <div class="graph-node common">CommonModule<br /><span>global providers</span></div>
+          <div class="graph-node auth">AuthModule<br /><span>login/register</span></div>
+          <div class="graph-node prisma">PrismaModule<br /><span>PostgreSQL</span></div>
+          <div class="graph-node redis">RedisModule<br /><span>Redis client</span></div>
+          <div class="graph-node metrics">MetricsModule<br /><span>Prometheus</span></div>
+          <div class="graph-line l3"></div>
+          <div class="graph-node users">UsersModule<br /><span>users/*</span></div>
+          <div class="graph-node admin">AdminModule<br /><span>admin/*</span></div>
+          <div class="graph-node otp">OtpModule<br /><span>OTP rules</span></div>
+          <div class="graph-line l4"></div>
+          <div class="graph-node mail">MailModule<br /><span>BullMQ + Pug</span></div>
+          <div class="graph-node sms">SmsModule<br /><span>empty vendor</span></div>
+        </div>
+
+        <div class="deep-grid">
+          <article>
+            <h3>Pehle Simple Meaning</h3>
+            <p>
+              App ka entry <code>main.ts</code> hai. Ye <code>AppModule</code> ko boot karta hai. AppModule
+              root wiring file hai. Jo module AppModule se directly ya indirectly connected hai wahi app
+              runtime mein available hota hai.
+            </p>
+          </article>
+          <article>
+            <h3>Project-Specific Use</h3>
+            <p>
+              Direct imports in <code>AppModule</code>: <code>CommonModule</code>, <code>MetricsModule</code>,
+              <code>PrismaModule</code>, <code>RedisModule</code>, <code>AuthModule</code>. AuthModule further
+              imports <code>AdminModule</code>, <code>UsersModule</code>, and <code>OtpModule</code>.
+            </p>
+          </article>
+          <article>
+            <h3>Real-Life Example</h3>
+            <p>
+              AppModule ek office reception jaisa hai. Reception decide karta hai kaunse departments active
+              building mein hain. Agar department ka board bahar laga hai but reception list mein nahi hai,
+              visitor us department tak nahi pahunch paayega.
+            </p>
+          </article>
+          <article class="warning">
+            <h3>Beginner Mistake</h3>
+            <p>
+              Folder exist karna route active hone ka proof nahi hota. <code>src/system</code> exists, but
+              <code>SystemModule</code> imported nahi hai. Is template mein ye route current bootstrap mein
+              active nahi hai.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="chapter" id="deep-pages">
+        <div class="chapter-title">
+          <span class="chapter-number">00</span>
+          <div>
+            <h2>Separate Deep-Dive Pages</h2>
+            <p>
+              In pages mein har selected area ko file-by-file, code snippets, responsibility maps aur visual
+              diagrams ke saath explain kiya gaya hai.
+            </p>
+          </div>
+        </div>
+        <div class="atlas">
+          <a class="course-tile" href="./auth.html">
+            <strong>Auth Deep Dive</strong>
+            <span>Controller, service, DTOs, guards, strategies, JWT, Google, OTP connection.</span>
+          </a>
+          <a class="course-tile" href="./common.html">
+            <strong>Common Deep Dive</strong>
+            <span>CommonModule, guards, JWT strategy, base classes, providers, DTO helpers, decorators.</span>
+          </a>
+          <a class="course-tile" href="./config.html">
+            <strong>Config Deep Dive</strong>
+            <span>Every config factory, env validation, injected config flow, required vs consumed env.</span>
+          </a>
+          <a class="course-tile" href="./appmodule-main.html">
+            <strong>main.ts + AppModule</strong>
+            <span>Bootstrap, middleware, Swagger, CORS, cluster, root imports, global interceptors.</span>
+          </a>
+          <a class="course-tile" href="./express-to-nest.html">
+            <strong>Express Beginner Bridge</strong>
+            <span>Express app.use/router/controller style ko NestJS modules, decorators, guards, DTOs se map karo.</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="chapter" id="structure">
+        <div class="chapter-title">
+          <span class="chapter-number">02</span>
+          <div>
+            <h2>Folder Structure: Is Template Ne Kaunsi Structure Follow Ki Hai?</h2>
+            <p>
+              Ye template feature-module structure follow karta hai. Har feature ka apna folder hai:
+              controller, service, module, DTOs, guards/strategies where needed.
+            </p>
+          </div>
+        </div>
+
+        <div class="folder-layout">
+          <div class="tree">
+            <button class="tree-row" data-target="src-detail">src/ <span>main application</span></button>
+            <button class="tree-row" data-target="auth-detail">src/auth/ <span>login, register, Google</span></button>
+            <button class="tree-row" data-target="common-detail">src/common/ <span>shared base, guards, utils</span></button>
+            <button class="tree-row" data-target="configs-detail">src/configs/ <span>env to config objects</span></button>
+            <button class="tree-row" data-target="prisma-detail">src/prisma/ + prisma/ <span>DB client + schema</span></button>
+            <button class="tree-row" data-target="queue-detail">src/mail/ + src/queue/ <span>background email jobs</span></button>
+            <button class="tree-row" data-target="storage-detail">storage/ <span>uploaded files</span></button>
+          </div>
+          <div class="tree-detail">
+            <div class="detail-card active" id="src-detail">
+              <h3><code>src/</code> responsibility</h3>
+              <p>
+                Application ka actual TypeScript code. Root files: <code>main.ts</code>,
+                <code>app.module.ts</code>, <code>app.controller.ts</code>, global cache interceptor and
+                exception filter.
+              </p>
+              <p><strong>Logic style:</strong> Nest decorator based. <code>@Module</code> wiring karta hai,
+                <code>@Controller</code> route expose karta hai, <code>@Injectable</code> service/provider
+                dependency injection ke through use hota hai.</p>
+            </div>
+            <div class="detail-card" id="auth-detail">
+              <h3><code>src/auth/</code> responsibility</h3>
+              <p>
+                Public auth APIs, login/register, forgot/reset password, Google OAuth. Controller request body
+                accept karta hai, service OTP/User/JWT logic combine karta hai, strategies Passport validation
+                handle karti hain.
+              </p>
+              <p><strong>Actual files:</strong> <code>auth.controller.ts</code>, <code>auth.service.ts</code>,
+                <code>auth.module.ts</code>, <code>dto/*</code>, <code>guards/*</code>, <code>strategies/*</code>.</p>
+            </div>
+            <div class="detail-card" id="common-detail">
+              <h3><code>src/common/</code> responsibility</h3>
+              <p>
+                Reusable foundation: JWT strategy, access/role guards, base controller/service/processor,
+                logger, storage, utils, DTO helpers, env type validation. <code>CommonModule</code> global hai,
+                isliye providers app mein broadly available hain.
+              </p>
+              <p><strong>Important:</strong> <code>JwtStrategy</code> yahin hai, auth folder mein nahi. Token
+                extract bearer header ya referer-based cookie se hota hai.</p>
+            </div>
+            <div class="detail-card" id="configs-detail">
+              <h3><code>src/configs/</code> responsibility</h3>
+              <p>
+                Raw <code>process.env</code> values ko typed config factories mein convert karta hai:
+                app, admin, user, OTP, mail, JWT, storage, Google OAuth, mail queue.
+              </p>
+              <p><strong>Logic style:</strong> <code>registerAs('name', () => object)</code>, phir services
+                <code>@Inject(factory.KEY)</code> se config read karte hain.</p>
+            </div>
+            <div class="detail-card" id="prisma-detail">
+              <h3>Prisma responsibility</h3>
+              <p>
+                <code>prisma/schema.prisma</code> tables/enums define karta hai. <code>src/prisma/prisma.service.ts</code>
+                PrismaClient extend karta hai, <code>DATABASE_URL</code> se connect karta hai, slow queries log karta hai.
+              </p>
+              <p><strong>Actual DB:</strong> PostgreSQL. Mongo env/docker present hai, but Mongo-backed model/API
+                is template mein present nahi hai.</p>
+            </div>
+            <div class="detail-card" id="queue-detail">
+              <h3>Mail + Queue responsibility</h3>
+              <p>
+                MailService direct email send nahi karta. Ye BullMQ job add karta hai. MailProcessor job uthata
+                hai, Pug template render karta hai, Nodemailer se SMTP send karta hai. Redis queue backbone hai.
+              </p>
+            </div>
+            <div class="detail-card" id="storage-detail">
+              <h3>Storage responsibility</h3>
+              <p>
+                Multer disk storage uploaded image ko <code>storage/</code> mein save karta hai. Profile update
+                services file ko <code>user/profile</code> ya <code>admin/profile</code> folder mein move karti hain.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="note-strip">
+          <strong>Codex prompt:</strong> "Explain this repo folder-by-folder and classify files as startup,
+          module wiring, controller, service, DTO, guard, strategy, provider, database, queue, or config."
+        </div>
+      </section>
+
+      <section class="chapter" id="startup">
+        <div class="chapter-title">
+          <span class="chapter-number">03</span>
+          <div>
+            <h2><code>main.ts</code> Deep Dive: App Start Kaise Hota Hai?</h2>
+            <p>
+              <code>main.ts</code> backend ka ignition key hai. Yahin app create hota hai, global behavior
+              attach hota hai, server listen karta hai, cluster/metrics decisions hote hain.
+            </p>
+          </div>
+        </div>
+
+        <div class="timeline">
+          <div class="step"><span>1</span><h3>BigInt JSON patch</h3><p>BigInt response mein aaye to JSON stringify fail na ho, isliye <code>toJSON</code> string return karta hai.</p></div>
+          <div class="step"><span>2</span><h3>Nest app create</h3><p><code>NestFactory.create&lt;NestExpressApplication&gt;(AppModule)</code> root module ko boot karta hai.</p></div>
+          <div class="step"><span>3</span><h3>Config + Utils read</h3><p><code>ConfigService</code>, <code>UtilsService</code>, and <code>appConfig</code> DI container se nikalte hain.</p></div>
+          <div class="step"><span>4</span><h3>Global request setup</h3><p>Body parser, compression, validation pipe, exception filter, CORS, cookie parser, helmet.</p></div>
+          <div class="step"><span>5</span><h3>Static + Swagger</h3><p><code>STORAGE_DIR</code> public static prefix par serve hota hai. Swagger only non-production.</p></div>
+          <div class="step"><span>6</span><h3>Listen + metrics</h3><p><code>app.listen(PORT)</code>. Metrics enabled ho to <code>MetricsService.init()</code>.</p></div>
+          <div class="step"><span>7</span><h3>Cluster branch</h3><p><code>NODE_TYPE=cluster</code> par primary workers fork karta hai and died workers respawn karta hai.</p></div>
+        </div>
+
+        <div class="code-explainer">
+          <div>
+            <h3>Layer by layer meaning</h3>
+            <p><strong>ValidationPipe:</strong> DTO classes ke decorators apply karta hai. Unknown fields
+              remove, type transform, invalid body reject.</p>
+            <p><strong>CORS:</strong> browser ko decide karne deta hai kaunsa frontend backend call kar sakta hai.</p>
+            <p><strong>Helmet:</strong> response headers harden karta hai.</p>
+            <p><strong>Cookie parser:</strong> JWT cookie extractor ke liye cookies readable banata hai.</p>
+            <p><strong>AllExceptionsFilter:</strong> thrown errors ko consistent HTTP response mein convert karta hai.</p>
+          </div>
+          <pre><code>bootstrap()
+  create AppModule
+  get ConfigService + UtilsService
+  if master or worker:
+    bodyParser()
+    ValidationPipe()
+    AllExceptionsFilter()
+    enableCors()
+    cookieParser()
+    helmet()
+    static assets
+    Swagger in non-production
+    listen(PORT)
+  if metrics enabled:
+    MetricsService.init()</code></pre>
+        </div>
+
+        <div class="warning">
+          <h3>Beginner mistake</h3>
+          <p>
+            <code>main.ts</code> business logic file nahi hai. Yahan product feature mat likho. Yahan app-wide
+            behavior hota hai. Product code controllers/services/modules mein jaata hai.
+          </p>
+        </div>
+      </section>
+
+      <section class="chapter" id="appmodule">
+        <div class="chapter-title">
+          <span class="chapter-number">04</span>
+          <div>
+            <h2><code>AppModule</code> Deep Dive: Root Dependency Wiring</h2>
+            <p>
+              AppModule NestJS dependency graph ka root hai. Ye batata hai app ke andar kaunse modules,
+              controllers, providers and interceptors active hain.
+            </p>
+          </div>
+        </div>
+
+        <div class="module-board">
+          <div class="module-column">
+            <h3>Imports</h3>
+            <button data-info="MulterModule registers StorageService.defaultMulterOptions. Isse upload endpoint file disk par save kar paata hai.">MulterModule</button>
+            <button data-info="CacheModule global hai. TTL appConfig.cacheTtl = 60000 ms. AccessGuard separate cache TTL use karta hai.">CacheModule</button>
+            <button data-info="EventEmitterModule present hai, but scanned code mein heavy event-driven domain flow nahi mila.">EventEmitterModule</button>
+            <button data-info="ScheduleModule present hai, but scanned project mein cron jobs visible nahi mile. Is template mein ye cheez present nahi hai.">ScheduleModule</button>
+            <button data-info="CommonModule global env/config/utils/storage/JWT foundation provide karta hai.">CommonModule</button>
+            <button data-info="MetricsModule Prometheus metrics service/interceptor ke liye hai.">MetricsModule</button>
+            <button data-info="PrismaModule database client provide karta hai.">PrismaModule</button>
+            <button data-info="RedisModule direct Redis client lifecycle manage karta hai.">RedisModule</button>
+            <button data-info="AuthModule auth controller/service plus Admin/Users/Otp dependency tree load karta hai.">AuthModule</button>
+          </div>
+          <div class="module-column">
+            <h3>Controllers</h3>
+            <button data-info="AppController root level /upload route expose karta hai. Ye StorageService use karta hai.">AppController</button>
+          </div>
+          <div class="module-column">
+            <h3>Global Providers</h3>
+            <button data-info="APP_INTERCEPTOR conditional MetricsInterceptor: metrics enabled ho to HTTP metrics collect karta hai.">MetricsInterceptor</button>
+            <button data-info="APP_INTERCEPTOR AppCacheInterceptor global cache behavior ke liye registered hai.">AppCacheInterceptor</button>
+          </div>
+          <div class="module-output" id="moduleInfo">
+            Kisi module/provider par click karo. Yahan uska actual responsibility dikhega.
+          </div>
+        </div>
+
+        <div class="deep-grid">
+          <article>
+            <h3>Why AppModule matters</h3>
+            <p>
+              Agar tum kal ProductModule banao aur AppModule ya kisi imported parent module mein import nahi
+              karoge, to controller routes register nahi honge. NestJS module graph ke bahar code dead island ban
+              jata hai.
+            </p>
+          </article>
+          <article>
+            <h3>AppModule ka hidden learning</h3>
+            <p>
+              Upload logic <code>AppController</code> mein hai, but Multer setup <code>AppModule</code> mein.
+              Iska matlab controller sirf route handle karta hai; upload engine globally configured hai.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="chapter" id="common">
+        <div class="chapter-title">
+          <span class="chapter-number">05</span>
+          <div>
+            <h2><code>common</code> and <code>configs</code>: Shared Brain of Template</h2>
+            <p>
+              Common folder reusable backend foundation hai. Config folder raw env ko clean application config
+              mein convert karta hai.
+            </p>
+          </div>
+        </div>
+
+        <div class="file-cards">
+          <article><h3>common.module.ts</h3><p>Global module. ConfigModule load, env validation, providers export:
+            <code>StorageService</code>, <code>UtilsService</code>, <code>JwtStrategy</code>.</p></article>
+          <article><h3>types/index.ts</h3><p><code>EnvironmentVariables</code> class validation rules, <code>UserType</code>,
+            JWT payload shape, authenticated request types.</p></article>
+          <article><h3>guards/jwt-auth.guard.ts</h3><p>Passport JWT strategy ko route guard banaata hai. Token invalid ho to route enter nahi hota.</p></article>
+          <article><h3>guards/access.guard.ts</h3><p>Token valid hone ke baad DB status check karta hai. Blocked user/admin ko reject karta hai and cache use karta hai.</p></article>
+          <article><h3>guards/role.guard.ts</h3><p><code>@Roles(UserType.Admin)</code> metadata read karke admin-only route protect karta hai.</p></article>
+          <article><h3>strategies/jwt.strategy.ts</h3><p>Bearer token or referer-based cookie se JWT extract karta hai. Payload ko <code>{ id, type }</code> user banata hai.</p></article>
+          <article><h3>providers/storage.service.ts</h3><p>Multer config, file naming, extension filter, move/remove, URL creation, storage metrics.</p></article>
+          <article><h3>utils.service.ts</h3><p>Hashing, salt/random token, environment helper methods, batchable helper, cookie prefix helpers.</p></article>
+          <article><h3>base/*</h3><p>Reusable base classes for controller/service/processor/events. MailProcessor extends BaseProcessor.</p></article>
+        </div>
+
+        <div class="config-flow">
+          <div class="env-card">.env</div>
+          <div class="arrow"></div>
+          <div class="env-card">validateEnvironmentVariables()</div>
+          <div class="arrow"></div>
+          <div class="env-card">registerAs config factories</div>
+          <div class="arrow"></div>
+          <div class="env-card">Injected into services/controllers</div>
+        </div>
+
+        <table>
+          <thead><tr><th>Config file</th><th>Actual values/responsibility</th><th>Used by</th></tr></thead>
+          <tbody>
+            <tr><td><code>app.config.ts</code></td><td>domain, web URLs, server URL, payload size 20mb, cache TTL 60000, app names</td><td><code>main.ts</code>, auth cookies, storage URLs</td></tr>
+            <tr><td><code>jwt.config.ts</code></td><td><code>JWT_SECRET</code>, expiresIn <code>24h</code></td><td>JwtModule, JwtStrategy</td></tr>
+            <tr><td><code>otp.config.ts</code></td><td>default 000000, length 6, attempts/retries/timeout/block timeout</td><td>OtpService</td></tr>
+            <tr><td><code>mail.config.ts</code></td><td>SMTP host/port/user/password/sender</td><td>MailService</td></tr>
+            <tr><td><code>storage.config.ts</code></td><td>STORAGE_DIR, STORAGE_URL, 15MB, image extensions</td><td>StorageService</td></tr>
+            <tr><td><code>admin.config.ts</code>, <code>user.config.ts</code></td><td>password salt/hash lengths, profile image folders</td><td>AdminService, UsersService</td></tr>
+            <tr><td><code>google.config.ts</code></td><td>Google OAuth client ID/secret, scopes</td><td>GoogleStrategy</td></tr>
+            <tr><td><code>mail-queue.config.ts</code></td><td>concurrency 5, remove job options</td><td>MailProcessor, MailService</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="chapter" id="layers">
+        <div class="chapter-title">
+          <span class="chapter-number">06</span>
+          <div>
+            <h2>Request Layering: Middleware, Guard, DTO, Logic, Database</h2>
+            <p>
+              Backend request ek pipeline se guzarta hai. Har layer ka fixed kaam hai. Ye separation backend
+              ko maintainable banata hai.
+            </p>
+          </div>
+        </div>
+
+        <div class="pipeline">
+          <div class="pipe-card"><span>1</span><h3>HTTP Request</h3><p>Browser/mobile/Postman request backend par aati hai.</p></div>
+          <div class="pipe-card"><span>2</span><h3>Middleware</h3><p>body parser, compression, CORS, cookie parser, helmet.</p></div>
+          <div class="pipe-card"><span>3</span><h3>Guards</h3><p>JWT valid? active user? role admin?</p></div>
+          <div class="pipe-card"><span>4</span><h3>DTO + Pipe</h3><p>class-validator request body/query ko validate and transform karta hai.</p></div>
+          <div class="pipe-card"><span>5</span><h3>Controller</h3><p>Route method calls service. Thin layer.</p></div>
+          <div class="pipe-card"><span>6</span><h3>Service</h3><p>Business logic: OTP, hashing, profile update, queue job.</p></div>
+          <div class="pipe-card"><span>7</span><h3>Prisma/Redis/Storage</h3><p>Actual persistence or external infrastructure.</p></div>
+          <div class="pipe-card"><span>8</span><h3>Filter/Response</h3><p>Success response or exception filter error response.</p></div>
+        </div>
+
+        <div class="deep-grid">
+          <article>
+            <h3>DTO layer ka real role</h3>
+            <p>
+              <code>RegisterUserRequestDto</code> strong password, email, string, phone validators use karta
+              hai. ValidationPipe ke bina decorators sirf metadata hote. Pipe unhe runtime validation mein
+              convert karta hai.
+            </p>
+          </article>
+          <article>
+            <h3>Service layer ka real role</h3>
+            <p>
+              Controller ko password hash, DB transaction, OTP retry, file move jaise details nahi pata hone
+              chahiye. Ye sab service methods mein hota hai: <code>UsersService.create</code>,
+              <code>AuthService.registerUser</code>, <code>OtpService.verify</code>.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="chapter" id="auth">
+        <div class="chapter-title">
+          <span class="chapter-number">07</span>
+          <div>
+            <h2>Auth Flow: Login, Register, JWT, Roles</h2>
+            <p>
+              Auth sirf token generate karna nahi hai. Is template mein auth OTP, password hashing, local
+              strategy, Google strategy, cookie handling, guards and roles ka combined flow hai.
+            </p>
+          </div>
+        </div>
+
+        <div class="swimlane">
+          <div><strong>Register lane</strong><p>/auth/send-code -> OtpService.send -> otp table -> /auth/register -> verify OTP -> UsersService.create -> JWT.</p></div>
+          <div><strong>Login lane</strong><p>/auth/login -> LocalAuthGuard -> UsersService first -> AdminService fallback -> AuthService.login -> JWT.</p></div>
+          <div><strong>Protected lane</strong><p>Bearer/cookie token -> JwtStrategy -> JwtAuthGuard -> AccessGuard -> optional RolesGuard -> controller.</p></div>
+          <div><strong>Google lane</strong><p>/auth/google -> GoogleStrategy -> UsersService.getOrCreateByGoogle -> JWT cookie -> redirect APP_WEB_URL.</p></div>
+        </div>
+
+        <div class="code-explainer">
+          <div>
+            <h3>Auth-specific files</h3>
+            <p><code>auth.controller.ts</code>: routes and cookies.</p>
+            <p><code>auth.service.ts</code>: JWT, OTP + UsersService coordination.</p>
+            <p><code>local.strategy.ts</code>: email/password validation.</p>
+            <p><code>google.strategy.ts</code>: Google profile to local user.</p>
+            <p><code>common/strategies/jwt.strategy.ts</code>: token extraction and payload validation.</p>
+          </div>
+          <pre><code>Protected admin request
+Authorization: Bearer token
+  -> JwtAuthGuard
+  -> JwtStrategy.validate({ sub, type })
+  -> request.user = { id, type }
+  -> AccessGuard checks DB status
+  -> RolesGuard checks @Roles(Admin)
+  -> AdminController method</code></pre>
+        </div>
+      </section>
+
+      <section class="chapter" id="database">
+        <div class="chapter-title">
+          <span class="chapter-number">08</span>
+          <div>
+            <h2>Database Flow: Prisma Models to Services</h2>
+            <p>
+              Database ka schema <code>prisma/schema.prisma</code> mein hai, but app database ko
+              <code>PrismaService</code> ke through use karta hai.
+            </p>
+          </div>
+        </div>
+
+        <div class="erd">
+          <div class="table-card"><h3>User</h3><p>id, firstname, lastname, username, email, mobile, isVerified, status</p></div>
+          <div class="relation">1 - 1</div>
+          <div class="table-card"><h3>UserMeta</h3><p>googleId, passwordSalt, passwordHash, userId</p></div>
+          <div class="table-card"><h3>Admin</h3><p>id, firstname, lastname, email, profileImage, status</p></div>
+          <div class="relation">1 - 1</div>
+          <div class="table-card"><h3>AdminMeta</h3><p>passwordSalt, passwordHash, adminId</p></div>
+          <div class="table-card"><h3>Otp</h3><p>code, attempt, retries, transport, target, blocked</p></div>
+          <div class="relation">unique</div>
+          <div class="table-card"><h3>transport + target</h3><p>same email/mobile par one current OTP row</p></div>
+          <div class="table-card wide"><h3>Settings family</h3><p>Setting -> SettingOption, UserSetting, SystemSetting. Code exists. SystemModule not active in AppModule.</p></div>
+        </div>
+
+        <div class="deep-grid">
+          <article>
+            <h3>PrismaService logic</h3>
+            <p>
+              Constructor <code>DATABASE_URL</code> read karke PrismaClient start config banata hai. Module init
+              par query/info/warn logs attach karta hai and DB connect karta hai. Shutdown par disconnect.
+            </p>
+          </article>
+          <article>
+            <h3>Transactions</h3>
+            <p>
+              Profile image update and admin update with password use <code>prisma.$transaction</code>. Matlab
+              DB update and related file/password logic controlled block mein execute hota hai.
+            </p>
+          </article>
+          <article>
+            <h3>Password storage</h3>
+            <p>
+              Raw password store nahi hota. Salt + hash store hota hai in <code>UserMeta</code> or
+              <code>AdminMeta</code>. Login time entered password same salt se hash hota hai and compare hota hai.
+            </p>
+          </article>
+          <article class="warning">
+            <h3>Missing topic</h3>
+            <p>
+              Mongo Docker/env present hai, but Prisma datasource PostgreSQL hai and Mongo-backed application
+              model/API is template mein present nahi hai.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="chapter" id="files">
+        <div class="chapter-title">
+          <span class="chapter-number">09</span>
+          <div>
+            <h2>Connected File Atlas: File Ka Kaam Kya Hai?</h2>
+            <p>
+              Ye section tumhe file-level mental model dega. Jab kal code open karoge, tumhe pata hoga kaunsi
+              file routing, validation, business logic, DB, ya infra handle kar rahi hai.
+            </p>
+          </div>
+        </div>
+
+        <div class="atlas">
+          <div class="atlas-group">
+            <h3>Startup</h3>
+            <p><code>src/main.ts</code>: app create, global setup, cluster, metrics, listen.</p>
+            <p><code>src/app.module.ts</code>: root imports, controller, global interceptors.</p>
+            <p><code>src/app.controller.ts</code>: <code>POST /upload</code>.</p>
+          </div>
+          <div class="atlas-group">
+            <h3>Auth</h3>
+            <p><code>auth.controller.ts</code>: auth endpoints and auth cookies.</p>
+            <p><code>auth.service.ts</code>: JWT, register, login, forgot/reset orchestration.</p>
+            <p><code>auth/dto/*</code>: request body shape and validators.</p>
+            <p><code>auth/strategies/*</code>: local and Google validation.</p>
+          </div>
+          <div class="atlas-group">
+            <h3>Users/Admin</h3>
+            <p><code>users.controller.ts</code>: user/admin-facing user routes.</p>
+            <p><code>users.service.ts</code>: user DB queries, profile, password, status, search.</p>
+            <p><code>admin.controller.ts</code>: admin self profile routes.</p>
+            <p><code>admin.service.ts</code>: admin DB queries, auth, password, profile image.</p>
+          </div>
+          <div class="atlas-group">
+            <h3>OTP/Mail</h3>
+            <p><code>otp.service.ts</code>: send/verify rules, timeout, retries, block.</p>
+            <p><code>mail.service.ts</code>: adds BullMQ send job, renders template helper.</p>
+            <p><code>mail.processor.ts</code>: consumes queue job and sends via Nodemailer.</p>
+            <p><code>templates/mail/*.pug</code>: actual email bodies.</p>
+          </div>
+          <div class="atlas-group">
+            <h3>Database/Infra</h3>
+            <p><code>prisma/schema.prisma</code>: database models/enums.</p>
+            <p><code>prisma/seeds/admin.seed.ts</code>: admin seed from env credentials.</p>
+            <p><code>redis.service.ts</code>: Redis client lifecycle.</p>
+            <p><code>queue.module.ts</code>: BullMQ queue registration using Redis.</p>
+          </div>
+          <div class="atlas-group">
+            <h3>Inactive/Partial</h3>
+            <p><code>system/*</code>: settings controller/service present, but module not imported by AppModule.</p>
+            <p><code>settings/*</code>: settings service exists and used by SystemService only.</p>
+            <p><code>sms.service.ts</code>: empty send method. Is template mein real SMS integration present nahi hai.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter" id="quiz-zone">
+        <div class="chapter-title">
+          <span class="chapter-number">10</span>
+          <div>
+            <h2>MCQ Arena: Medium to High Difficulty</h2>
+            <p>
+              Har question 4 options ke saath hai. Ye rote memory nahi, actual architecture understanding test
+              karta hai.
+            </p>
+          </div>
+        </div>
+        <div id="quizRoot" class="quiz-root"></div>
+      </section>
+    </main>
+
+    <script src="./script.js"></script>
+  </body>
+</html>

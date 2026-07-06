@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>main.ts + AppModule Deep Dive</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="doc-page">
+    <main class="doc-main">
+      <a class="back-link" href="./index.html">Back to course home</a>
+      <section class="hero doc-hero">
+        <div>
+          <span class="kicker">Startup + Root Wiring</span>
+          <h2><code>main.ts</code> aur <code>AppModule</code> ko source-code level par samjho.</h2>
+          <p>
+            Ye page app ke ignition se leke root dependency graph tak sab explain karta hai. Beginner meaning:
+            <code>main.ts</code> app ko start karta hai, <code>AppModule</code> app ke active parts ko connect karta hai.
+          </p>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">01</span><div><h2>Startup Animation Map</h2><p>Request accept karne se pehle backend ye preparation karta hai.</p></div></div>
+        <div class="startup-orbit">
+          <div class="orbit-center">NestFactory<br />create(AppModule)</div>
+          <div class="orbit-item i1">Env + Config</div>
+          <div class="orbit-item i2">Body Parser</div>
+          <div class="orbit-item i3">ValidationPipe</div>
+          <div class="orbit-item i4">CORS + Cookies</div>
+          <div class="orbit-item i5">Helmet</div>
+          <div class="orbit-item i6">Swagger</div>
+          <div class="orbit-item i7">Metrics</div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">02</span><div><h2><code>main.ts</code> File Deep Explanation</h2><p>Har important block ka kaam.</p></div></div>
+        <div class="file-cards">
+          <article><h3>BigInt patch</h3><p>Code starts with <code>BigInt.prototype.toJSON</code>. Simple meaning: agar Prisma/DB se BigInt value response mein aaye, JSON conversion crash na kare. Ye BigInt ko string bana deta hai.</p><pre><code>(BigInt.prototype as any).toJSON = function () {
+  return this.toString();
+};</code></pre></article>
+          <article><h3>Imports</h3><p><code>cluster</code> workers ke liye, <code>helmet</code> security headers ke liye, <code>compression</code> response compression ke liye, Swagger docs ke liye, ConfigService/env ke liye, ValidationPipe DTO validation ke liye.</p></article>
+          <article><h3>bootstrap()</h3><p>Main async function. Iske andar Nest app create hota hai. AppModule ko root module ki tarah pass kiya gaya hai.</p><pre><code>const app = await NestFactory.create&lt;NestExpressApplication&gt;(AppModule, {
+  logger: process.env.NODE_TYPE === NodeType.Master ? undefined : false,
+});</code></pre></article>
+          <article><h3>DI se services nikalna</h3><p>App create hone ke baad DI container se <code>ConfigService</code>, <code>UtilsService</code>, and <code>appConfig</code> nikale jaate hain. Matlab startup code bhi Nest providers use kar raha hai.</p></article>
+          <article><h3>Body parser</h3><p><code>json</code> and <code>urlencoded</code> payload limit <code>20mb</code>. Ye limit <code>app.config.ts</code> ke <code>httpPayloadMaxSize</code> se aati hai.</p></article>
+          <article><h3>Global ValidationPipe</h3><p>DTO decorators ko runtime validation banata hai. <code>whitelist</code> extra fields clean karta hai, <code>transform</code> query/body values ko DTO types mein convert karta hai.</p><pre><code>new ValidationPipe({
+  whitelist: true,
+  transform: true,
+  forbidUnknownValues: true,
+  stopAtFirstError: true,
+})</code></pre></article>
+          <article><h3>Global exception filter</h3><p><code>AllExceptionsFilter</code> thrown errors ko consistent HTTP response mein convert karta hai. Controller/service mein error throw ho, final response yahan standardized hota hai.</p></article>
+          <article><h3>CORS logic</h3><p>Production app mein configured domain allowed. Non-production mein <code>null</code>, localhost, 127.0.0.1 plus configured domain allowed. <code>credentials: true</code> because auth cookies use ho sakte hain.</p></article>
+          <article><h3>Static assets</h3><p><code>STORAGE_DIR</code> public static prefix ke saath serve hota hai. Uploaded files browser se accessible ban sakti hain.</p><pre><code>app.useStaticAssets(
+  path.join(process.cwd(), configService.get('STORAGE_DIR')),
+  { prefix: `/${configService.get('STORAGE_DIR')}` },
+);</code></pre></article>
+          <article><h3>Swagger</h3><p>Only non-production. Route: <code>/api-spec</code>. Bearer auth enabled. Beginner mistake: production app mode mein Swagger nahi milega.</p></article>
+          <article><h3>Metrics</h3><p><code>ENABLE_METRICS=true</code> ho to <code>MetricsService.init()</code> call hota hai. Metrics separate Express server expose karta hai.</p></article>
+          <article><h3>Cluster mode</h3><p><code>NODE_TYPE=cluster</code> par primary process workers fork karta hai. Worker mar jaye to respawn. <code>CLUSTER_WORKERS</code> default 2.</p></article>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">03</span><div><h2><code>AppModule</code> Deep Explanation</h2><p>Root module ka exact import/provider meaning.</p></div></div>
+        <div class="module-layers">
+          <div class="layer-box">AppModule</div>
+          <div class="layer-row">
+            <div>Imports<br /><span>Multer, Cache, EventEmitter, Schedule, Common, Metrics, Prisma, Redis, Auth</span></div>
+            <div>Controller<br /><span>AppController exposes /upload</span></div>
+            <div>Providers<br /><span>Global MetricsInterceptor + AppCacheInterceptor</span></div>
+          </div>
+        </div>
+        <div class="file-cards">
+          <article><h3>MulterModule.registerAsync</h3><p>StorageService ke <code>defaultMulterOptions</code> ko upload engine banata hai. Matlab file naming, destination, size, extension filter StorageService se aate hain.</p></article>
+          <article><h3>CacheModule.registerAsync</h3><p>Global cache. TTL <code>appConfig.cacheTtl</code>, value <code>60000</code> ms. Iska import AppModule mein hai, isliye cache manager inject ho sakta hai.</p></article>
+          <article><h3>EventEmitterModule.forRoot()</h3><p>Event system available karta hai. Scan ke basis par is template mein major domain event flow present nahi mila.</p></article>
+          <article><h3>ScheduleModule.forRoot()</h3><p>Cron/scheduled jobs capability enable karta hai. Scan mein scheduled jobs visible nahi mile. Is template mein ye cheez present nahi hai.</p></article>
+          <article><h3>CommonModule</h3><p>Global foundation: config, env validation, storage, utils, JWT strategy. Ye app ke many modules ko shared services deta hai.</p></article>
+          <article><h3>AuthModule</h3><p>Auth APIs plus indirect modules: AdminModule, UsersModule, OtpModule. OtpModule further MailModule/SmsModule laata hai.</p></article>
+          <article><h3>MetricsInterceptor provider</h3><p>Conditional global interceptor. If <code>utilsService.isMetricsEnabled()</code>, HTTP metrics collect karta hai. Disabled case mein factory undefined return kar sakti hai.</p></article>
+          <article><h3>AppCacheInterceptor provider</h3><p>Global cache behavior ke liye registered. Ye har request pipeline mein interceptor layer ka part ban sakta hai.</p></article>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">04</span><div><h2>Request Flow From AppModule Setup</h2><p>Runtime pipeline ko visually dekho.</p></div></div>
+        <div class="pipeline">
+          <div class="pipe-card"><span>1</span><h3>HTTP request</h3><p>Express adapter receives request.</p></div>
+          <div class="pipe-card"><span>2</span><h3>Body/CORS/Cookie/Helmet</h3><p>main.ts app-wide middleware.</p></div>
+          <div class="pipe-card"><span>3</span><h3>Guards</h3><p>JwtAuthGuard, AccessGuard, RolesGuard when route uses them.</p></div>
+          <div class="pipe-card"><span>4</span><h3>ValidationPipe</h3><p>DTO rules apply.</p></div>
+          <div class="pipe-card"><span>5</span><h3>Interceptor</h3><p>Metrics/cache global interceptors.</p></div>
+          <div class="pipe-card"><span>6</span><h3>Controller</h3><p>Route method runs.</p></div>
+          <div class="pipe-card"><span>7</span><h3>Service/DB</h3><p>Business logic and Prisma/Redis/storage.</p></div>
+          <div class="pipe-card"><span>8</span><h3>Filter</h3><p>Error response normalized.</p></div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">05</span><div><h2>Express Beginner Example: Same Setup in Express</h2><p>Ye comparison se <code>main.ts</code> ka purpose clear hota hai.</p></div></div>
+        <div class="compare-board">
+          <div class="compare-col">
+            <h3>Express style</h3>
+            <pre><code>const app = express();
+
+app.use(express.json({ limit: '20mb' }));
+app.use(express.urlencoded({ extended: true }));
+app.use(compression());
+app.use(cors({ credentials: true }));
+app.use(cookieParser());
+app.use(helmet());
+app.use('/storage', express.static('storage'));
+
+app.listen(process.env.PORT);</code></pre>
+          </div>
+          <div class="compare-col">
+            <h3>This template in <code>main.ts</code></h3>
+            <pre><code>app.useBodyParser('json', { limit: appConfig.httpPayloadMaxSize });
+app.useBodyParser('urlencoded', {
+  limit: appConfig.httpPayloadMaxSize,
+  extended: true,
+});
+app.use(compression({ level: 1 }));
+app.enableCors({ origin: ..., credentials: true });
+app.use(cookieParser());
+app.use(helmet(...));
+app.useStaticAssets(path.join(process.cwd(), STORAGE_DIR));
+await app.listen(configService.get('PORT'));</code></pre>
+          </div>
+        </div>
+        <div class="note-strip">
+          <strong>Simple clarity:</strong> <code>main.ts</code> Express app setup jaisa hi hai, bas NestJS adapter
+          ke through. Ye file route-specific logic ke liye nahi, app-wide setup ke liye hai.
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">06</span><div><h2>AppModule as Wiring Diagram</h2><p>Root module ko electricity board samjho.</p></div></div>
+        <div class="wiring-board">
+          <div class="wire-source">AppModule</div>
+          <div class="wire-grid">
+            <div><strong>Upload wire</strong><span>MulterModule -> StorageService -> AppController /upload</span></div>
+            <div><strong>Cache wire</strong><span>CacheModule -> cache manager -> AccessGuard/AppCacheInterceptor</span></div>
+            <div><strong>Database wire</strong><span>PrismaModule -> PrismaService -> Users/Admin/Otp/Settings services</span></div>
+            <div><strong>Auth wire</strong><span>AuthModule -> AuthController -> AuthService -> Users/Otp/Jwt</span></div>
+            <div><strong>Redis wire</strong><span>RedisModule + QueueModule -> Redis connections</span></div>
+            <div><strong>Metrics wire</strong><span>MetricsModule -> conditional MetricsInterceptor -> /metrics server</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

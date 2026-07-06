@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Common Deep Dive</title><link rel="stylesheet" href="./styles.css" /></head>
+  <body class="doc-page">
+    <main class="doc-main">
+      <a class="back-link" href="./index.html">Back to course home</a>
+      <section class="hero doc-hero"><div><span class="kicker">Common Foundation</span><h2><code>src/common</code> is template ka shared engine room hai.</h2><p>Common folder mein global module, guards, JWT strategy, base classes, providers, DTO helpers, decorators, types and env validation live karte hain.</p></div></section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">01</span><div><h2>Common Folder Visual Map</h2><p>Kaunse subfolder ka kya kaam hai.</p></div></div>
+        <div class="common-map">
+          <div>common.module.ts<br /><span>global config + providers</span></div>
+          <div>guards/<br /><span>JWT, Access, Roles</span></div>
+          <div>strategies/<br /><span>JwtStrategy</span></div>
+          <div>providers/<br /><span>Storage, Utils, Logger</span></div>
+          <div>base/<br /><span>Base classes</span></div>
+          <div>dto/<br /><span>Pagination/search</span></div>
+          <div>types/<br /><span>Env and auth types</span></div>
+          <div>decorators/<br /><span>Custom metadata helpers</span></div>
+          <div>utils/<br /><span>Env validation</span></div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">02</span><div><h2>File-by-File Deep Explanation</h2><p>Each important common file ka role.</p></div></div>
+        <div class="file-cards">
+          <article><h3>common.module.ts</h3><p><code>@Global()</code> module. ConfigModule global load karta hai, all configs load karta hai, env validate karta hai, and providers export karta hai: <code>StorageService</code>, <code>UtilsService</code>, <code>JwtStrategy</code>.</p><pre><code>ConfigModule.forRoot({
+  isGlobal: true,
+  cache: true,
+  load: Object.values(configs),
+  validate: validateEnvironmentVariables,
+})</code></pre></article>
+          <article><h3>types/index.ts</h3><p>Enums and interfaces: <code>NodeType</code>, <code>Environment</code>, <code>EnvironmentVariables</code>, file type, <code>UserType</code>, <code>JwtPayload</code>, authenticated request/context.</p></article>
+          <article><h3>utils/validate-env.util.ts</h3><p>Raw config ko <code>EnvironmentVariables</code> class instance mein transform karta hai and <code>validateSync</code> run karta hai. Errors ho to startup fail.</p></article>
+          <article><h3>common.constants.ts</h3><p>Shared constants such as strategy names. JwtAuthGuard and JwtStrategy same constant use karte hain.</p></article>
+          <article><h3>guards/jwt-auth.guard.ts</h3><p>Very thin wrapper: <code>AuthGuard(JWT_AUTH)</code>. Real token logic JwtStrategy mein hai.</p></article>
+          <article><h3>guards/access.guard.ts</h3><p>Request user ko DB se verify karta hai. User blocked/admin inactive ho to Unauthorized. Result cache karta hai using key <code>{type}-{id}-access</code>.</p><pre><code>if (user.type === UserType.User) {
+  const userInfo = await this.prisma.user.findUnique({ where: { id: user.id } });
+  if (userInfo?.status !== UserStatus.Active) throw new UnauthorizedException();
+}</code></pre></article>
+          <article><h3>guards/role.guard.ts</h3><p><code>@Roles(...)</code> metadata read karta hai via Reflector. Request user type required role se match karta hai.</p></article>
+          <article><h3>strategies/jwt.strategy.ts</h3><p>Token extractor: referer-based cookie or Authorization bearer. Validate returns <code>{ id: payload.sub, type: payload.type }</code>.</p></article>
+          <article><h3>providers/storage.service.ts</h3><p>Multer disk storage setup, hashed filename generation, extension filter, file move/remove, URL creation, storage metrics collection. Upload pipeline ka core provider.</p></article>
+          <article><h3>providers/utils.service.ts</h3><p>Helper service: environment checks, salt/random token generation, password hashing, ms-to-human, batchable helper, cookie prefix helpers.</p></article>
+          <article><h3>providers/logger.service.ts</h3><p>Central logging provider based on Winston style. PrismaService and metrics/base classes use logger patterns.</p></article>
+          <article><h3>base/base.controller.ts</h3><p>Controller helper. Authenticated request se context/user read karne ka shared method. Auth/User/Admin controllers extend/use this style.</p></article>
+          <article><h3>base/base.processor.ts</h3><p>BullMQ worker processors ke liye base. <code>MailProcessor</code> extends this with concurrency config.</p></article>
+          <article><h3>dto/paginated.dto.ts</h3><p>Common query DTO: <code>skip</code> min 0, <code>take</code> max 1000. Users list query extends this.</p></article>
+          <article><h3>dto/searchable.dto.ts</h3><p><code>search?</code> plus paginated version. <code>GetUsersRequestDto</code> uses <code>SearchablePaginatedDto</code>.</p></article>
+          <article><h3>decorators/*</h3><p>Custom decorators for metadata/argument transformation/cache disabling. These are helper tools; not every one is heavily used in scanned routes.</p></article>
+          <article><h3>index.ts files</h3><p>Barrel exports. They allow imports like <code>import { JwtAuthGuard } from '@Common'</code> instead of long relative paths.</p></article>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">03</span><div><h2>Common Request Security Diagram</h2><p>JWT, access, and role protection together.</p></div></div>
+        <div class="pipeline">
+          <div class="pipe-card"><span>1</span><h3>JwtAuthGuard</h3><p>Passport JWT strategy trigger.</p></div>
+          <div class="pipe-card"><span>2</span><h3>JwtStrategy</h3><p>Cookie/bearer extraction and payload validation.</p></div>
+          <div class="pipe-card"><span>3</span><h3>AccessGuard</h3><p>Active status check in PostgreSQL through Prisma.</p></div>
+          <div class="pipe-card"><span>4</span><h3>RolesGuard</h3><p>Admin-only or user-role check.</p></div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">04</span><div><h2>Storage Provider Visual Flow</h2><p>Upload ka actual shared provider flow.</p></div></div>
+        <div class="pipeline">
+          <div class="pipe-card"><span>1</span><h3>MulterModule</h3><p>AppModule asks StorageService for default options.</p></div>
+          <div class="pipe-card"><span>2</span><h3>diskStorage</h3><p>Destination <code>STORAGE_DIR</code>.</p></div>
+          <div class="pipe-card"><span>3</span><h3>filename</h3><p>MD5(originalname + random token) + extension.</p></div>
+          <div class="pipe-card"><span>4</span><h3>fileFilter</h3><p>Only .png, .jpg, .jpeg.</p></div>
+          <div class="pipe-card"><span>5</span><h3>Profile service</h3><p>Move file to <code>user/profile</code> or <code>admin/profile</code>.</p></div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">05</span><div><h2>Common Folder for Express Beginners</h2><p>Express app mein ye cheezein usually manually scattered hoti hain.</p></div></div>
+        <div class="compare-board">
+          <div class="compare-col">
+            <h3>Express mein often scattered</h3>
+            <pre><code>// authMiddleware.js
+verifyJwt(req)
+
+// roleMiddleware.js
+requireAdmin(req)
+
+// upload.js
+multer.diskStorage(...)
+
+// utils.js
+hashPassword(...)
+
+// logger.js
+winston.createLogger(...)</code></pre>
+          </div>
+          <div class="compare-col">
+            <h3>This template mein organized</h3>
+            <pre><code>common/
+  guards/
+    jwt-auth.guard.ts
+    access.guard.ts
+    role.guard.ts
+  providers/
+    storage.service.ts
+    utils.service.ts
+    logger.service.ts
+  strategies/
+    jwt.strategy.ts
+  types/
+    index.ts</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">06</span><div><h2>AccessGuard Deep Diagram</h2><p>Token valid hone ke baad bhi DB status check kyu zaroori hai?</p></div></div>
+        <div class="decision-tree">
+          <div class="decision-root">request.user exists?</div>
+          <div class="decision-row">
+            <div>No -> reject</div>
+            <div>Yes -> build cache key</div>
+          </div>
+          <div class="decision-row">
+            <div>Cache true -> allow</div>
+            <div>Cache miss -> Prisma lookup</div>
+          </div>
+          <div class="decision-row">
+            <div>User/Admin Active -> cache true + allow</div>
+            <div>Blocked/Inactive -> cache false + Unauthorized</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

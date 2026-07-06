@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Express to NestJS Bridge</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="doc-page">
+    <main class="doc-main">
+      <a class="back-link" href="./index.html">Back to course home</a>
+
+      <section class="hero doc-hero">
+        <div>
+          <span class="kicker">For Express.js Beginners</span>
+          <h2>NestJS ko Express ke through samjho. Pehle mental model clear karo.</h2>
+          <p>
+            Agar tum Express beginner ho, NestJS initially magic lag sakta hai. Actually NestJS bhi HTTP
+            request hi handle karta hai, bas structure strict hai: module, controller, service, DTO, guard,
+            interceptor, provider. Is page ka goal hai confusion ko diagram ke through todna.
+          </p>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title">
+          <span class="chapter-number">01</span>
+          <div>
+            <h2>Express vs NestJS: Same Backend Idea, Different Structure</h2>
+            <p>Express mein tum manually wire karte ho. NestJS mein wiring decorators + modules se hoti hai.</p>
+          </div>
+        </div>
+
+        <div class="compare-board">
+          <div class="compare-col">
+            <h3>Express mental model</h3>
+            <pre><code>const app = express();
+app.use(express.json());
+app.use(cors());
+
+app.post('/auth/login', async (req, res) => {
+  const { email, password } = req.body;
+  const user = await db.user.findUnique({ email });
+  if (!user) return res.status(401).send('Invalid');
+  const token = jwt.sign({ sub: user.id }, secret);
+  res.json({ token });
+});
+
+app.listen(9001);</code></pre>
+            <p>
+              Express mein ek file mein middleware, route, validation, DB, token sab mix ho sakta hai. Small app
+              mein easy, large app mein messy.
+            </p>
+          </div>
+          <div class="compare-col">
+            <h3>This NestJS template mental model</h3>
+            <pre><code>main.ts
+  -> app.useGlobalPipes()
+  -> app.enableCors()
+  -> app.listen(PORT)
+
+AuthController
+  -> @Post('login')
+  -> @UseGuards(LocalAuthGuard)
+
+LocalStrategy
+  -> validate(email, password)
+
+AuthService
+  -> generateJwt()
+
+UsersService/AdminService
+  -> validateCredentials()</code></pre>
+            <p>
+              NestJS same login ko layers mein todta hai. Har layer ka kaam fixed hota hai. Ye scalable backend
+              thinking sikhata hai.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title">
+          <span class="chapter-number">02</span>
+          <div>
+            <h2>Translation Dictionary: Express Term -> NestJS Term</h2>
+            <p>Is table ko yaad rakhoge to NestJS ka fear 70% kam ho jayega.</p>
+          </div>
+        </div>
+
+        <table>
+          <thead><tr><th>Express mein</th><th>NestJS mein</th><th>Is template ka actual example</th></tr></thead>
+          <tbody>
+            <tr><td><code>app.listen(PORT)</code></td><td><code>main.ts</code> bootstrap</td><td><code>await app.listen(configService.get('PORT'))</code></td></tr>
+            <tr><td><code>app.use(express.json())</code></td><td>body parser setup</td><td><code>app.useBodyParser('json', { limit: '20mb' })</code></td></tr>
+            <tr><td><code>app.use(cors())</code></td><td><code>app.enableCors()</code></td><td>Domain/localhost based CORS in <code>main.ts</code></td></tr>
+            <tr><td><code>router.post('/login')</code></td><td><code>@Post('login')</code></td><td><code>AuthController.login()</code></td></tr>
+            <tr><td>Route handler function</td><td>Controller method</td><td><code>register()</code>, <code>login()</code>, <code>logout()</code></td></tr>
+            <tr><td>Utility/business function</td><td>Service method</td><td><code>AuthService.registerUser()</code>, <code>UsersService.create()</code></td></tr>
+            <tr><td>Manual req.body checks</td><td>DTO + ValidationPipe</td><td><code>RegisterUserRequestDto</code>, <code>LoginRequestDto</code></td></tr>
+            <tr><td>Auth middleware</td><td>Guard/Strategy</td><td><code>JwtAuthGuard</code>, <code>LocalAuthGuard</code>, <code>JwtStrategy</code></td></tr>
+            <tr><td>Manual dependency import</td><td>Dependency injection</td><td>Constructor injects <code>AuthService</code>, <code>UsersService</code>, <code>PrismaService</code></td></tr>
+            <tr><td>DB client import</td><td>PrismaService provider</td><td><code>this.prisma.user.findUnique()</code></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title">
+          <span class="chapter-number">03</span>
+          <div>
+            <h2>Request Journey: Express Style vs Template Style</h2>
+            <p>Ek login request backend ke andar kaise travel karti hai.</p>
+          </div>
+        </div>
+
+        <div class="journey">
+          <div class="journey-lane">
+            <h3>Express typical flow</h3>
+            <div class="journey-step">Request: POST /auth/login</div>
+            <div class="journey-step">express.json middleware</div>
+            <div class="journey-step">Route handler</div>
+            <div class="journey-step">Manual validate req.body</div>
+            <div class="journey-step">DB query</div>
+            <div class="journey-step">JWT sign</div>
+            <div class="journey-step">res.json</div>
+          </div>
+          <div class="journey-lane nest">
+            <h3>This template flow</h3>
+            <div class="journey-step">Request: POST /auth/login</div>
+            <div class="journey-step">main.ts middleware</div>
+            <div class="journey-step">LocalAuthGuard</div>
+            <div class="journey-step">LocalStrategy.validate()</div>
+            <div class="journey-step">UsersService/AdminService</div>
+            <div class="journey-step">AuthController.login()</div>
+            <div class="journey-step">AuthService.login()</div>
+            <div class="journey-step">Set cookie + return token</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title">
+          <span class="chapter-number">04</span>
+          <div>
+            <h2>Controller, Service, DTO, Guard: One Clear Example</h2>
+            <p>Register route ko layer by layer samjho.</p>
+          </div>
+        </div>
+
+        <div class="concept-stack">
+          <div class="concept-card">
+            <h3>DTO = request body ka contract</h3>
+            <p>
+              Express mein tum likhte: <code>if (!email) return 400</code>. NestJS mein DTO class validation
+              rule ban jaata hai. <code>RegisterUserRequestDto</code> says firstname string required, email valid,
+              password strong, country required, emailVerificationCode string.
+            </p>
+          </div>
+          <div class="concept-card">
+            <h3>Controller = route traffic police</h3>
+            <p>
+              <code>AuthController.register()</code> request accept karta hai, body se data nikalta hai, service
+              call karta hai. Controller ko password hash kaise hota hai ya Prisma create kaise hota hai, ye detail
+              nahi pata honi chahiye.
+            </p>
+          </div>
+          <div class="concept-card">
+            <h3>Service = actual backend logic</h3>
+            <p>
+              <code>AuthService.registerUser()</code> email/mobile OTP verify karta hai, <code>UsersService.create()</code>
+              call karta hai, JWT generate karta hai. Ye business logic layer hai.
+            </p>
+          </div>
+          <div class="concept-card">
+            <h3>Prisma service = database gate</h3>
+            <p>
+              <code>UsersService.create()</code> internally <code>this.prisma.user.create()</code> karta hai. Yahi DB
+              write happens. Controller directly DB ko touch nahi karta.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title">
+          <span class="chapter-number">05</span>
+          <div>
+            <h2>Module System: Express Router Se Difference</h2>
+            <p>Ye sabse important NestJS idea hai.</p>
+          </div>
+        </div>
+
+        <div class="module-visual">
+          <div class="module-big">AuthModule</div>
+          <div class="module-parts">
+            <div><strong>imports</strong><span>AdminModule, UsersModule, OtpModule, JwtModule</span></div>
+            <div><strong>controllers</strong><span>AuthController</span></div>
+            <div><strong>providers</strong><span>AuthService, LocalStrategy, GoogleStrategy</span></div>
+            <div><strong>exports</strong><span>AuthService</span></div>
+          </div>
+        </div>
+
+        <p>
+          Express mein tum router file import karke <code>app.use('/auth', authRouter)</code> karte ho. NestJS mein
+          module declare karta hai ki is feature ke paas kaunse controllers/providers hain. Phir parent module us
+          module ko import karta hai. Agar import missing hai, route active nahi hota.
+        </p>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title">
+          <span class="chapter-number">06</span>
+          <div>
+            <h2>Backend Background: Why So Many Layers?</h2>
+            <p>Layers boring nahi, protection hain.</p>
+          </div>
+        </div>
+
+        <div class="deep-grid">
+          <article><h3>Without layers</h3><p>Route mein validation, DB, password hash, file handling, JWT, email sab aa jaata hai. Debug difficult, testing difficult, reuse difficult.</p></article>
+          <article><h3>With this template</h3><p>DTO validates input, controller routes, service handles logic, Prisma handles DB, guards protect routes, providers handle shared utilities.</p></article>
+          <article><h3>Real benefit</h3><p>Kal tum ProductModule add karoge to same pattern follow kar sakte ho: product.controller.ts, product.service.ts, product.module.ts, dto folder, Prisma model.</p></article>
+          <article class="warning"><h3>Beginner mistake</h3><p>NestJS decorators ko magic mat samjho. <code>@Controller('auth')</code> means route prefix, <code>@Post('login')</code> means POST route, <code>@Injectable()</code> means DI container service bana sakta hai.</p></article>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

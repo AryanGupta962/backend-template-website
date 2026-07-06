@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Config Deep Dive</title><link rel="stylesheet" href="./styles.css" /></head>
+  <body class="doc-page">
+    <main class="doc-main">
+      <a class="back-link" href="./index.html">Back to course home</a>
+      <section class="hero doc-hero"><div><span class="kicker">Config System</span><h2><code>src/configs</code> and env validation deep dive.</h2><p>Config ka kaam hai raw <code>process.env</code> ko structured, injectable settings mein convert karna. Is template mein configs <code>registerAs</code> factories se ban rahe hain.</p></div></section>
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">01</span><div><h2>Visual Config Pipeline</h2><p>Env value service tak kaise pahunchti hai.</p></div></div>
+        <div class="config-flow"><div class="env-card">example.env / .env</div><div class="arrow"></div><div class="env-card">ConfigModule.forRoot</div><div class="arrow"></div><div class="env-card">validateEnvironmentVariables</div><div class="arrow"></div><div class="env-card">registerAs factories</div></div>
+        <div class="pipeline"><div class="pipe-card"><span>1</span><h3>Raw env</h3><p><code>PORT=9001</code>, <code>DATABASE_URL=...</code>, etc.</p></div><div class="pipe-card"><span>2</span><h3>Validation</h3><p><code>EnvironmentVariables</code> class-validator rules.</p></div><div class="pipe-card"><span>3</span><h3>Factory</h3><p><code>appConfigFactory</code>, <code>jwtConfigFactory</code>, etc.</p></div><div class="pipe-card"><span>4</span><h3>Injection</h3><p><code>@Inject(factory.KEY)</code> or <code>ConfigService</code>.</p></div></div>
+      </section>
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">02</span><div><h2>Every Config File</h2><p>Actual responsibility and code pattern.</p></div></div>
+        <div class="file-cards">
+          <article><h3>index.ts</h3><p>All config factories export karta hai. <code>CommonModule</code> mein <code>load: Object.values(configs)</code> se sab load hote hain.</p><pre><code>export * from './app.config';
+export * from './admin.config';
+export * from './user.config';</code></pre></article>
+          <article><h3>app.config.ts</h3><p>App level config: env, domain, app/admin web URLs, server URL, app URI, payload limit, cache TTL, app names.</p><pre><code>export const appConfigFactory = registerAs('app', () => ({
+  domain: process.env.DOMAIN,
+  httpPayloadMaxSize: '20mb',
+  cacheTtl: 60000,
+}));</code></pre></article>
+          <article><h3>jwt.config.ts</h3><p>JWT signing config. <code>JWT_SECRET</code> env se, expiry fixed <code>24h</code>. Used by AuthModule JwtModule and JwtStrategy.</p></article>
+          <article><h3>auth.config.ts</h3><p>Auth cookie expiration helper 24 hours return karta hai. Note: AuthController actually JWT expiry se cookie expiry set karta hai.</p></article>
+          <article><h3>otp.config.ts</h3><p>OTP rulebook: default <code>000000</code>, length 6, maxAttempt 10, maxRetries 5, timeout 2 min, block 24 hr.</p></article>
+          <article><h3>mail.config.ts</h3><p>SMTP host, port, user, password, sender. Used by MailService transporter.</p></article>
+          <article><h3>mail-queue.config.ts</h3><p>Queue concurrency 5 and remove job options. Used by MailProcessor and MailService job options.</p></article>
+          <article><h3>storage.config.ts</h3><p>Disk destination <code>STORAGE_DIR</code>, optional <code>STORAGE_URL</code>, max size 15MB, extensions <code>.png/.jpg/.jpeg</code>.</p></article>
+          <article><h3>admin.config.ts</h3><p>Admin password salt/hash lengths and profile image path <code>admin/profile</code>.</p></article>
+          <article><h3>user.config.ts</h3><p>User password salt/hash lengths and profile image path <code>user/profile</code>.</p></article>
+          <article><h3>google.config.ts</h3><p>Google OAuth client ID, secret, scopes <code>email</code> and <code>profile</code>. Used by GoogleStrategy.</p></article>
+        </div>
+      </section>
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">03</span><div><h2>Env Validation vs Consumed Env</h2><p>Important difference.</p></div></div>
+        <table><thead><tr><th>Category</th><th>Variables</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td>Validated strongly</td><td><code>NODE_TYPE</code>, <code>NODE_ENV</code>, <code>APP_ENV</code>, <code>PORT</code>, <code>DATABASE_URL</code>, <code>REDIS_URI</code>, <code>STORAGE_DIR</code></td><td>Missing/invalid value app startup fail kara sakti hai.</td></tr>
+          <tr><td>Optional validated</td><td><code>CLUSTER_WORKERS</code>, <code>ENABLE_METRICS</code>, <code>METRICS_PORT</code></td><td>Optional behavior control.</td></tr>
+          <tr><td>Consumed by config</td><td><code>JWT_SECRET</code>, SMTP vars, Google OAuth vars, URL/domain vars, storage URL</td><td>Feature run time par needed, but EnvironmentVariables class mein sab strict required nahi.</td></tr>
+          <tr><td>Present but not business-used</td><td><code>MONGO_URI</code></td><td>Is template mein Mongo-backed application flow present nahi hai.</td></tr>
+        </tbody></table>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">04</span><div><h2>Express Beginner: Why Config Factories?</h2><p>Express mein process.env directly use karna common hai. NestJS mein config layer cleaner hoti hai.</p></div></div>
+        <div class="compare-board">
+          <div class="compare-col">
+            <h3>Express direct env style</h3>
+            <pre><code>const jwtSecret = process.env.JWT_SECRET;
+const smtpHost = process.env.SMTP_HOST;
+const uploadDir = process.env.STORAGE_DIR;
+
+app.listen(process.env.PORT);</code></pre>
+            <p>Problem: scattered, validation unclear, defaults hidden.</p>
+          </div>
+          <div class="compare-col">
+            <h3>This template config style</h3>
+            <pre><code>jwt.config.ts -> jwtConfigFactory
+mail.config.ts -> mailConfigFactory
+storage.config.ts -> storageConfigFactory
+app.config.ts -> appConfigFactory
+
+service constructor:
+@Inject(jwtConfigFactory.KEY) config</code></pre>
+            <p>Benefit: feature-specific config grouped and injectable.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">05</span><div><h2>Config Usage Matrix</h2><p>Kaunsi config kis real file tak jaati hai.</p></div></div>
+        <div class="matrix">
+          <div><strong>app.config.ts</strong><span>main.ts, AuthController, StorageService</span></div>
+          <div><strong>jwt.config.ts</strong><span>AuthModule JwtModule, JwtStrategy</span></div>
+          <div><strong>otp.config.ts</strong><span>OtpService send/verify rules</span></div>
+          <div><strong>mail.config.ts</strong><span>MailService nodemailer transporter</span></div>
+          <div><strong>storage.config.ts</strong><span>StorageService multer + URL logic</span></div>
+          <div><strong>admin/user.config.ts</strong><span>AdminService/UsersService password + profile folders</span></div>
+          <div><strong>google.config.ts</strong><span>GoogleStrategy client/scopes</span></div>
+          <div><strong>mail-queue.config.ts</strong><span>MailService job options, MailProcessor concurrency</span></div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Auth Deep Dive</title><link rel="stylesheet" href="./styles.css" /></head>
+  <body class="doc-page">
+    <main class="doc-main">
+      <a class="back-link" href="./index.html">Back to course home</a>
+      <section class="hero doc-hero"><div><span class="kicker">Auth Module Deep Dive</span><h2>Auth ko controller se JWT cookie tak visually samjho.</h2><p>Is page mein <code>src/auth</code> ke har important file ka role, code pattern, DTO validation, Passport strategies, OTP connection, user/admin login fallback aur protected-route flow explain hai.</p></div></section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">01</span><div><h2>Auth Folder Map</h2><p>File structure and responsibility graph.</p></div></div>
+        <div class="auth-graph">
+          <div class="auth-node top">auth.module.ts<br /><span>wires all auth dependencies</span></div>
+          <div class="auth-node left">auth.controller.ts<br /><span>routes + cookies</span></div>
+          <div class="auth-node center">auth.service.ts<br /><span>JWT + OTP orchestration</span></div>
+          <div class="auth-node right">strategies/*<br /><span>Passport validation</span></div>
+          <div class="auth-node bottom-left">dto/*<br /><span>body validation</span></div>
+          <div class="auth-node bottom">UsersService/AdminService<br /><span>credential checks</span></div>
+          <div class="auth-node bottom-right">OtpService<br /><span>send/verify code</span></div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">02</span><div><h2>Each Auth File Deep Explanation</h2><p>Actual file-by-file logic.</p></div></div>
+        <div class="file-cards">
+          <article><h3>auth.module.ts</h3><p>AuthModule imports <code>AdminModule</code>, <code>UsersModule</code>, <code>OtpModule</code>, and async <code>JwtModule</code>. Providers: <code>AuthService</code>, <code>LocalStrategy</code>, <code>GoogleStrategy</code>. Controller: <code>AuthController</code>.</p><pre><code>JwtModule.registerAsync({
+  useFactory: (config) => ({
+    secret: config.secret,
+    signOptions: config.signOptions,
+  }),
+  inject: [jwtConfigFactory.KEY],
+})</code></pre></article>
+          <article><h3>auth.constants.ts</h3><p>Strategy names/constants store karta hai. Guards and strategies same name use karte hain so Passport ko pata chale kaunsi strategy run karni hai.</p></article>
+          <article><h3>auth.controller.ts</h3><p>Public and protected auth routes. Cookie helpers yahin hain: <code>setCookie</code>, <code>removeCookie</code>, <code>getAuthCookie</code>. Login/register response token bhi deta hai and cookie bhi set karta hai.</p></article>
+          <article><h3>auth.service.ts</h3><p>Controller se business orchestration yahan shift hota hai: JWT generate, send-code validation, register OTP verify, create user, login token, forgot/reset password.</p><pre><code>async login(userId: number, type: UserType) {
+  const { token, expiresIn } = await this.generateJwt({ sub: userId, type });
+  return { accessToken: token, expiresIn, type };
+}</code></pre></article>
+          <article><h3>guards/local-auth.guard.ts</h3><p><code>AuthGuard(LOCAL_AUTH)</code>. Jab <code>POST /auth/login</code> par lagta hai, controller method se pehle LocalStrategy run hoti hai.</p></article>
+          <article><h3>guards/google-oauth.guard.ts</h3><p><code>AuthGuard(GOOGLE_OAUTH)</code>. Google OAuth redirect and callback flow trigger karta hai.</p></article>
+          <article><h3>strategies/local.strategy.ts</h3><p>Email/password login ka core validator. Pehle UsersService check, agar user null to AdminService check. Wrong password false -> Unauthorized. Missing account -> Unauthorized user does not exist.</p><pre><code>user = await this.usersService.validateCredentials(email, password);
+if (user === null) {
+  user = await this.adminService.validateCredentials(email, password);
+}</code></pre></article>
+          <article><h3>strategies/google.strategy.ts</h3><p>Google profile se email, name, picture, google sub nikalta hai. Email public nahi to error. User ko googleId se get/create karta hai.</p></article>
+          <article><h3>dto/send-code-request.dto.ts</h3><p>Register OTP request. Optional email/mobile, mobile ke saath controller country require karta hai. <code>type</code> enum currently only <code>register</code>.</p></article>
+          <article><h3>dto/register-user-request.dto.ts</h3><p>Register body: firstname, lastname, email, strong password, country, emailVerificationCode, optional mobile fields. ValidationPipe is DTO ko enforce karta hai.</p></article>
+          <article><h3>dto/login-request.dto.ts</h3><p>Email + password. Simple DTO, but actual credential logic LocalStrategy mein hai.</p></article>
+          <article><h3>dto/forgot-password-request.dto.ts</h3><p>Optional email/mobile. Controller ensures at least one present. Service user find karke reset OTP send karta hai.</p></article>
+          <article><h3>dto/reset-password-request.dto.ts</h3><p>Code + strong new password + email/mobile. Service OTP verify karke password hash update karta hai.</p></article>
+          <article><h3>index.ts</h3><p>Barrel export. Other modules <code>../auth</code> se clean import kar sakte hain.</p></article>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">03</span><div><h2>Auth Flow Diagrams</h2><p>Register, login, logout, reset password.</p></div></div>
+        <div class="swimlane">
+          <div><strong>Register</strong><p><code>/auth/send-code</code> -> duplicate email/mobile check -> OtpService.send -> <code>/auth/register</code> -> verify email/mobile OTP -> UsersService.create -> JWT -> cookie.</p></div>
+          <div><strong>Login</strong><p><code>/auth/login</code> -> LocalAuthGuard -> LocalStrategy -> user first/admin fallback -> AuthService.login -> JWT -> cookie.</p></div>
+          <div><strong>Logout</strong><p>JwtAuthGuard -> BaseController context -> cookie prefix by user type -> clear cookie -> status success.</p></div>
+          <div><strong>Reset Password</strong><p>forgot-password -> UsersService sends reset OTP -> reset-password -> OtpService.verify -> update UserMeta passwordSalt/passwordHash.</p></div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">04</span><div><h2>Protected Route Auth Layer</h2><p>Auth folder and common folder milke protected route secure karte hain.</p></div></div>
+        <div class="pipeline">
+          <div class="pipe-card"><span>1</span><h3>Bearer/cookie token</h3><p>JwtStrategy token extract karta hai.</p></div>
+          <div class="pipe-card"><span>2</span><h3>JWT validate</h3><p>Payload <code>{ sub, type }</code> -> request.user.</p></div>
+          <div class="pipe-card"><span>3</span><h3>AccessGuard</h3><p>User/Admin DB status Active hai?</p></div>
+          <div class="pipe-card"><span>4</span><h3>RolesGuard</h3><p>Admin-only routes par <code>@Roles(Admin)</code>.</p></div>
+        </div>
+        <div class="warning"><h3>Beginner mistake</h3><p>AuthController mein all protected logic nahi hota. JWT strategy and guards mostly <code>src/common</code> mein hain. Auth module login/token create karta hai; common guards token consume/protect karte hain.</p></div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">05</span><div><h2>Express Beginner: Login Route Decomposed</h2><p>Express mein jo ek route mein hota, yahan 5 files mein clean split hai.</p></div></div>
+        <div class="compare-board">
+          <div class="compare-col">
+            <h3>Express one-handler style</h3>
+            <pre><code>router.post('/login', async (req, res) => {
+  const { email, password } = req.body;
+  const user = await findUserOrAdmin(email);
+  if (!user) return res.status(401).json({ message: 'User does not exist' });
+  const valid = comparePassword(password, user.hash);
+  if (!valid) return res.status(401).json({ message: 'Incorrect password' });
+  const token = jwt.sign({ sub: user.id, type: user.type }, secret);
+  res.cookie('authToken', token);
+  res.json({ accessToken: token });
+});</code></pre>
+          </div>
+          <div class="compare-col">
+            <h3>This template split</h3>
+            <pre><code>AuthController.login()
+  route response + cookie
+
+LocalAuthGuard
+  triggers Passport local strategy
+
+LocalStrategy.validate()
+  user first, admin fallback
+
+UsersService/AdminService
+  DB lookup + password hash compare
+
+AuthService.login()
+  JWT sign and expiry return</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter">
+        <div class="chapter-title"><span class="chapter-number">06</span><div><h2>Register Sequence Diagram</h2><p>OTP and DB creation ka exact journey.</p></div></div>
+        <div class="sequence">
+          <div>Client<br /><span>send-code</span></div>
+          <div>AuthController<br /><span>body validate</span></div>
+          <div>AuthService<br /><span>check duplicate</span></div>
+          <div>OtpService<br /><span>create/update OTP</span></div>
+          <div>Prisma<br /><span>otp table</span></div>
+          <div>Client<br /><span>register with code</span></div>
+          <div>AuthService<br /><span>verify OTP</span></div>
+          <div>UsersService<br /><span>hash password + create user</span></div>
+          <div>Prisma<br /><span>user + user_meta</span></div>
+          <div>JWT<br /><span>accessToken + cookie</span></div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
